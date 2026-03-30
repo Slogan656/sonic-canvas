@@ -1,66 +1,34 @@
-const statusElement = document.getElementById('status');
-const resetBtn = document.getElementById('reset');
-const cells = document.querySelectorAll('.cell');
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-let currentPlayer = 'X';
-let gameState = ["", "", "", "", "", "", "", "", ""];
-let gameActive = true;
+// Logic for playing synthesized tones
+function playTone(note) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
 
-const winningConditions = [
-    [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
-    [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
-    [0, 4, 8], [2, 4, 6]             // Diagonals
-];
+    osc.type = 'sawtooth'; // Complex wave for richer sound
+    osc.frequency.setValueAtTime(getFreq(note), audioCtx.currentTime);
+    
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
 
-function handleCellClick(e) {
-    const clickedCell = e.target;
-    const clickedIndex = parseInt(clickedCell.getAttribute('data-index'));
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
 
-    if (gameState[clickedIndex] !== "" || !gameActive) return;
-
-    gameState[clickedIndex] = currentPlayer;
-    clickedCell.textContent = currentPlayer;
-    clickedCell.classList.add('taken');
-
-    checkResult();
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.6);
 }
 
-function checkResult() {
-    let roundWon = false;
-    for (let condition of winningConditions) {
-        const [a, b, c] = condition;
-        if (gameState[a] && gameState[a] === gameState[b] && gameState[a] === gameState[c]) {
-            roundWon = true;
-            break;
-        }
-    }
-
-    if (roundWon) {
-        statusElement.textContent = `Player ${currentPlayer} Wins!`;
-        gameActive = false;
-        return;
-    }
-
-    if (!gameState.includes("")) {
-        statusElement.textContent = "It's a Draw!";
-        gameActive = false;
-        return;
-    }
-
-    currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
-    statusElement.textContent = `Player ${currentPlayer}'s Turn`;
+function getFreq(note) {
+    const freqs = { 'C3': 130.81, 'D3': 146.83, 'E3': 164.81, 'F3': 174.61 };
+    return freqs[note] || 440;
 }
 
-function resetGame() {
-    currentPlayer = 'X';
-    gameState = ["", "", "", "", "", "", "", "", ""];
-    gameActive = true;
-    statusElement.textContent = "Player X's Turn";
-    cells.forEach(cell => {
-        cell.textContent = "";
-        cell.classList.remove('taken');
+// Attach events to pads
+document.querySelectorAll('.pad').forEach(pad => {
+    pad.addEventListener('click', () => {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        playTone(pad.dataset.note);
     });
-}
+});
 
-cells.forEach(cell => cell.addEventListener('click', handleCellClick));
-resetBtn.addEventListener('click', resetGame);
+console.log("SonicForge Engine Initialized");
